@@ -1,0 +1,675 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model contact_form {
+  id      Int    @id @default(autoincrement())
+  email   String
+  subject String
+  message String
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model admin_settings {
+  id                    Int               @id @default(autoincrement())
+  created_at            DateTime          @default(now()) @db.Timestamptz(6)
+  project_name          String            @unique
+  site_logo             String?
+  meta_description_     String?           @map("meta_description ")
+  company_name          String?
+  area                  String?
+  level                 String?
+  google_analytics_code String?
+  analytics_code        String?
+  subscription_type     Subscription_Type @default(Lemonsqueezy)
+  slug                  String?           @unique
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model companies {
+  id         Int      @id @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  user_id    String?
+  name       String?
+}
+
+model dbtool_lemonsqueezy_membership {
+  id                                                                         Int           @id @default(autoincrement())
+  user_id                                                                    Int
+  lemon_customer_id                                                          String?
+  lemon_product_id                                                           String?
+  lemon_variant_id                                                           String?
+  lemon_invoice                                                              String?
+  subscription_id                                                            String?       @unique
+  status                                                                     Status?       @default(Active)
+  plan_name                                                                  String
+  user                                                                       dbtool_user   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "public_dbtool_lemonsqueezy_membership_user_id_fkey")
+  dbtool_user_dbtool_user_current_plan_lemonTodbtool_lemonsqueezy_membership dbtool_user[] @relation("dbtool_user_current_plan_lemonTodbtool_lemonsqueezy_membership")
+}
+
+model dbtool_project {
+  id        Int          @id @default(autoincrement())
+  name      String
+  details   String?
+  teamId    Int?
+  userId    Int
+  tables    Json[]
+  slug      String       @unique
+  is_public Boolean      @default(false)
+  team      dbtool_team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      dbtool_user  @relation(fields: [userId], references: [id], onDelete: Cascade, map: "public_dbtool_project_userId_fkey")
+}
+
+model dbtool_stripe_membership {
+  id                                                                    Int          @id @default(autoincrement())
+  user_id                                                               Int
+  stripe_customer_id                                                    String?
+  stripe_product_id                                                     String?
+  stripe_subscription_id                                                String?      @unique
+  stripe_invoice_id                                                     String?
+  stripe_price_id                                                       String?
+  valid_till                                                            String?
+  name                                                                  String?
+  recurring_type                                                        String?
+  dbtool_user_dbtool_stripe_membership_user_idTodbtool_user             dbtool_user  @relation("dbtool_stripe_membership_user_idTodbtool_user", fields: [user_id], references: [id])
+  dbtool_user_dbtool_user_current_plan_stripeTodbtool_stripe_membership dbtool_user? @relation("dbtool_user_current_plan_stripeTodbtool_stripe_membership")
+}
+
+model dbtool_team {
+  id       Int                 @id @default(autoincrement())
+  name     String
+  type     String
+  userId   Int?
+  slug     String
+  projects dbtool_project[]
+  user     dbtool_user?        @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users    dbtool_team_users[]
+}
+
+model dbtool_team_users {
+  id          Int          @id @default(autoincrement())
+  userId      Int?
+  teamId      Int
+  access_type String?
+  team        dbtool_team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user        dbtool_user? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model dbtool_user {
+  id                                                                                            Int                              @id @default(autoincrement())
+  supabase_uid                                                                                  String                           @unique @db.Uuid
+  email                                                                                         String                           @unique
+  stripe_customer_id                                                                            String?
+  avatar_url                                                                                    String?
+  role                                                                                          String                           @default("user")
+  level                                                                                         String                           @default("level_1")
+  current_plan_stripe                                                                           String?                          @unique(map: "dbtool_user_current_plan_key")
+  plan_valid_till                                                                               String?
+  appearance                                                                                    String                           @default("light")
+  cookies_banner                                                                                Int                              @default(1) @db.SmallInt
+  faq_page                                                                                      Int                              @default(1) @db.SmallInt
+  pricing_page                                                                                  Int                              @default(1) @db.SmallInt
+  team_functionality                                                                            Int                              @default(1) @db.SmallInt
+  magic_link                                                                                    Int                              @default(1) @db.SmallInt
+  change_user_email                                                                             Int                              @default(1) @db.SmallInt
+  blog                                                                                          Int                              @default(1) @db.SmallInt
+  dark_mode                                                                                     Int                              @default(1) @db.SmallInt
+  documentation                                                                                 Int                              @default(1) @db.SmallInt
+  roadmap                                                                                       Int                              @default(1) @db.SmallInt
+  first_name                                                                                    String?
+  last_name                                                                                     String?
+  lemon_customer_id                                                                             String?
+  current_plan_lemon                                                                            String?
+  token_history                                                                                 dbtool_ai_token_history[]
+  lemonsqueezy_membership                                                                       dbtool_lemonsqueezy_membership[]
+  projects                                                                                      dbtool_project[]
+  stripe_memberships                                                                            dbtool_stripe_membership[]       @relation("dbtool_stripe_membership_user_idTodbtool_user")
+  team                                                                                          dbtool_team[]
+  teams                                                                                         dbtool_team_users[]
+  dbtool_stripe_membership_dbtool_user_current_plan_stripeTodbtool_stripe_membership            dbtool_stripe_membership?        @relation("dbtool_user_current_plan_stripeTodbtool_stripe_membership", fields: [current_plan_stripe], references: [stripe_subscription_id], map: "dbtool_user_current_plan_fkey")
+  dbtool_lemonsqueezy_membership_dbtool_user_current_plan_lemonTodbtool_lemonsqueezy_membership dbtool_lemonsqueezy_membership?  @relation("dbtool_user_current_plan_lemonTodbtool_lemonsqueezy_membership", fields: [current_plan_lemon], references: [subscription_id], map: "public_dbtool_user_current_plan_lemon_fkey")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model f_feedbacks {
+  id           Int         @id @default(autoincrement())
+  created_at   DateTime    @default(now()) @db.Timestamptz(6)
+  f_project_id Int?
+  feedback     Json?
+  f_projects   f_projects? @relation(fields: [f_project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model f_projects {
+  id          Int           @id @default(autoincrement())
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  name        String?
+  details     String?
+  f_users_id  Int?
+  f_feedbacks f_feedbacks[]
+  f_users     f_users?      @relation(fields: [f_users_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model f_users {
+  id                 Int          @id @default(autoincrement())
+  created_at         DateTime     @default(now()) @db.Timestamptz(6)
+  supabase_uid       String       @db.Uuid
+  email              String?
+  first_name         String?
+  last_name          String?
+  stripe_customer_id String?
+  avatar_url         String?
+  f_projects         f_projects[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model gpt_auth {
+  id         BigInt   @id @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  email      String?
+  gptValue   String?  @db.Uuid
+  user_name  String?  @default("null")
+  membership String?  @default("free")
+  country    String?
+  exp_date   String?  @default("free")
+  code       BigInt?
+  verified   Boolean? @default(false)
+  device     String?
+  gender     String?
+  age        BigInt?
+  count      BigInt?  @default(0)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model gpt_users {
+  id         BigInt   @id @default(autoincrement())
+  name       String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  email      String?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model gpt_values {
+  id             BigInt   @id @default(autoincrement())
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  name           String?  @default("")
+  url            String?  @default("")
+  user_uuid      String?  @db.Uuid
+  key            String?  @db.Uuid
+  external_modal Boolean? @default(true)
+  form_fields    String?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBK_TeamUsers {
+  id           BigInt        @id @default(autoincrement())
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime?     @db.Timestamp(6)
+  teamId       BigInt?
+  team         BigInt?
+  userID       String?       @db.Uuid
+  role         String?       @default("can_view")
+  user         BigInt?
+  nextBK_team  nextBK_team?  @relation(fields: [team], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  nextBk_users nextBk_users? @relation(fields: [userID], references: [supabase_uid], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBK_products {
+  id         BigInt   @id @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  name       String?
+  product_id String?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBK_stripe {
+  id                     BigInt        @id @default(autoincrement())
+  created_at             DateTime      @default(now()) @db.Timestamptz(6)
+  stripe_customer_id     String?
+  stripe_product_id      String?
+  stripe_subscription_id String?
+  name                   String?
+  stripe_invoice_id      String?
+  valid_till             String?
+  userID                 String?       @db.Uuid
+  nextBk_users           nextBk_users? @relation(fields: [userID], references: [supabase_uid], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBK_team {
+  id               BigInt             @id @default(autoincrement())
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  name             String?
+  type             String?
+  userID           String?            @db.Uuid
+  nextBK_Invited   nextBK_Invited[]
+  nextBK_TeamUsers nextBK_TeamUsers[]
+  nextBk_users     nextBk_users?      @relation(fields: [userID], references: [supabase_uid], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBk_users {
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  name               String?
+  email              String
+  age                BigInt?
+  api_key            String?
+  gpt_version        String?
+  date_of_birth      DateTime?          @db.Date
+  language           String?
+  display_mode       String?            @default("white")
+  displays           String?
+  file_path          String?
+  theme              String?
+  stripe_customer_id String?
+  current_plan       String?
+  plan_valid_till    String?
+  supabase_uid       String             @id(map: "nextBk_users_duplicate_pkey") @unique(map: "nextBk_users_duplicate_supabase_uid_key") @db.Uuid
+  id                 BigInt             @unique(map: "nextBk_users_duplicate_id_key") @default(autoincrement())
+  cookies_banner     Boolean?
+  faq_page           Boolean?
+  pricing_page       Boolean?
+  magic_link         Boolean?
+  dark_mode          Boolean?
+  blog               Boolean?
+  documentation      Boolean?
+  roadmap            Boolean?
+  nextBK_Invited     nextBK_Invited[]
+  nextBK_TeamUsers   nextBK_TeamUsers[]
+  nextBK_stripe      nextBK_stripe[]
+  nextBK_team        nextBK_team[]
+  nextsBK_projects   nextsBK_projects[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextsBK_projects {
+  id             BigInt        @id @default(autoincrement())
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  name           String
+  project_status String?       @default("Pending")
+  description    String?
+  user           String?       @db.Uuid
+  owner_id       String?       @db.Uuid
+  nextBk_users   nextBk_users? @relation(fields: [user], references: [supabase_uid], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model plans {
+  id               Int       @id @default(autoincrement())
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  product_id       Int?
+  name             String?
+  projects_allowed Boolean?
+  products         products? @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model products {
+  id                  Int      @id @default(autoincrement())
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  name                String?
+  type                String?
+  description         String?
+  allows_teams        Boolean? @default(false)
+  is_free             Boolean? @default(false)
+  free_tier_available Boolean? @default(false)
+  plans               plans[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sitemap_projects {
+  id            Int           @id @default(autoincrement())
+  name          String
+  details       String?
+  teamId        Int?
+  userId        Int
+  tables        Json[]
+  slug          String        @unique
+  is_public     Boolean       @default(false)
+  global_blocks Json[]
+  sitemap_team  sitemap_team? @relation(fields: [teamId], references: [id])
+  sitemap_users sitemap_users @relation(fields: [userId], references: [id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sitemap_stripe_membership {
+  id                                                                      Int           @id(map: "membership_pkey") @default(autoincrement())
+  sitemap_users_id                                                        Int
+  stripe_customer_id                                                      String?
+  stripe_product_id                                                       String?
+  stripe_subscription_id                                                  String?       @unique
+  stripe_invoice_id                                                       String?
+  stripe_price_id                                                         String?
+  valid_till                                                              String?
+  name                                                                    String?
+  recurring_type                                                          String?
+  sitemap_users_sitemap_stripe_membership_sitemap_users_idTositemap_users sitemap_users @relation("sitemap_stripe_membership_sitemap_users_idTositemap_users", fields: [sitemap_users_id], references: [id])
+}
+
+model sitemap_team {
+  id                 Int                  @id @default(autoincrement())
+  name               String
+  type               String
+  userId             Int?
+  slug               String
+  sitemap_projects   sitemap_projects[]
+  sitemap_users      sitemap_users?       @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sitemap_team_users sitemap_team_users[]
+}
+
+model sitemap_team_users {
+  id            Int            @id @default(autoincrement())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime
+  userId        Int?
+  teamId        Int
+  access_type   String?
+  sitemap_team  sitemap_team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sitemap_users sitemap_users? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sitemap_users {
+  id                                                                                  Int                               @id @default(autoincrement())
+  created_at                                                                          DateTime                          @default(now()) @db.Timestamptz(6)
+  avatar_url                                                                          String?
+  email                                                                               String?                           @unique
+  first_name                                                                          String?
+  last_name                                                                           String?
+  stripe_customer_id                                                                  String?
+  supabase_uid                                                                        String                            @db.Uuid
+  plan_valid_till                                                                     String?
+  appearance                                                                          String                            @default("light")
+  current_plan_lemon                                                                  String?                           @unique
+  current_plan_stripe                                                                 String?                           @unique
+  lemon_customer_id                                                                   String?
+  sitemap_ai_token_history                                                            sitemap_ai_token_history[]
+  sitemap_lemonsqueezy_membership                                                     sitemap_lemonsqueezy_membership[]
+  sitemap_projects                                                                    sitemap_projects[]
+  sitemap_stripe_membership_sitemap_stripe_membership_sitemap_users_idTositemap_users sitemap_stripe_membership[]       @relation("sitemap_stripe_membership_sitemap_users_idTositemap_users")
+  sitemap_team                                                                        sitemap_team[]
+  sitemap_team_users                                                                  sitemap_team_users[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model nextBK_Invited {
+  id           BigInt        @id @default(autoincrement())
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  email        String?
+  teamID       BigInt?
+  invitedBy    String?       @db.Uuid
+  nextBk_users nextBk_users? @relation(fields: [invitedBy], references: [supabase_uid], onDelete: NoAction, onUpdate: NoAction, map: "public_nextBK_Invited_invitedBy_fkey")
+  nextBK_team  nextBK_team?  @relation(fields: [teamID], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "public_nextBK_Invited_teamID_fkey")
+}
+
+model sitemap_lemonsqueezy_membership {
+  id                Int           @id @default(autoincrement())
+  user_id           Int
+  lemon_customer_id String?
+  lemon_product_id  String?
+  lemon_variant_id  String?
+  lemon_invoice     String?
+  subscription_id   String?       @unique
+  plan_name         String
+  status            Status?       @default(Active)
+  sitemap_users     sitemap_users @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model dbtool_ai_token_history {
+  id          Int          @id @default(autoincrement())
+  created_at  DateTime     @default(now()) @db.Timestamptz(6)
+  user_id     Int?
+  token       Int?
+  month       String?
+  dbtool_user dbtool_user? @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "public_dbtool_ai_token_history_user_id_fkey")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model imagecrop_configs {
+  id                BigInt   @id @default(autoincrement())
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  user_id           String?  @db.Uuid
+  config_name       String?
+  resize_images     Boolean? @default(true)
+  format            String?
+  output            String?
+  height            BigInt?
+  width             BigInt?
+  generate_captions Boolean? @default(true)
+  captions_style    String?
+  captions_length   BigInt?
+  captions_tone     String?
+  keywords          String?
+  rename_pattern    String?
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model imagecrop_plans {
+  id             BigInt           @id @default(autoincrement())
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  plan_credit    BigInt?
+  plan_name      String?          @default("free")
+  description    String?
+  resize         BigInt?
+  caption        BigInt?
+  charge         Int?
+  imagecrop_user imagecrop_user[]
+}
+
+model imagecrop_trnx_history {
+  id          BigInt   @id @default(autoincrement())
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  supabase_id String?  @db.Uuid
+  status      Status?  @default(Active)
+  trnx_id     String?  @db.VarChar
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model imagecrop_unauth {
+  id         BigInt   @id @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model imagecrop_user {
+  id                       BigInt           @id @default(autoincrement())
+  created_at               DateTime         @default(now()) @db.Timestamptz(6)
+  supabase_id              String?          @db.Uuid
+  numberImage              BigInt?          @default(0)
+  usedCredit               BigInt?          @default(10)
+  planId                   BigInt?          @default(1)
+  plans_expire_date        DateTime?        @db.Date
+  last_monthly_update_date DateTime?        @db.Date
+  last_expire_update       DateTime?        @db.Date
+  resize                   BigInt?
+  caption                  BigInt?
+  imagecrop_plans          imagecrop_plans? @relation(fields: [planId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model json_lemonsqueezy_membership {
+  id                                                                   Int         @id @default(autoincrement())
+  user_id                                                              Int
+  lemon_customer_id                                                    String?
+  lemon_product_id                                                     String?
+  lemon_variant_id                                                     String?
+  lemon_invoice                                                        String?
+  subscription_id                                                      String?     @unique
+  status                                                               Status?     @default(Active)
+  plan_name                                                            String
+  json_user_json_lemonsqueezy_membership_user_idTojson_user            json_user   @relation("json_lemonsqueezy_membership_user_idTojson_user", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "public_json_lemonsqueezy_membership_user_id_fkey")
+  json_user_json_user_current_plan_lemonTojson_lemonsqueezy_membership json_user[] @relation("json_user_current_plan_lemonTojson_lemonsqueezy_membership")
+}
+
+model json_project {
+  id        Int        @id @default(autoincrement())
+  name      String
+  details   String?
+  teamId    Int?
+  userId    Int
+  slug      String     @unique
+  is_public Boolean    @default(false)
+  tables    Json?
+  json_team json_team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  json_user json_user  @relation(fields: [userId], references: [id], onDelete: Cascade, map: "public_json_project_userId_fkey")
+}
+
+model json_stripe_membership {
+  id                                                              Int        @id @default(autoincrement())
+  user_id                                                         Int
+  stripe_customer_id                                              String?
+  stripe_product_id                                               String?
+  stripe_subscription_id                                          String?    @unique
+  stripe_invoice_id                                               String?
+  stripe_price_id                                                 String?
+  valid_till                                                      String?
+  name                                                            String?
+  recurring_type                                                  String?
+  json_user_json_stripe_membership_user_idTojson_user             json_user  @relation("json_stripe_membership_user_idTojson_user", fields: [user_id], references: [id])
+  json_user_json_user_current_plan_stripeTojson_stripe_membership json_user? @relation("json_user_current_plan_stripeTojson_stripe_membership")
+}
+
+model json_team {
+  id              Int               @id @default(autoincrement())
+  name            String
+  type            String
+  userId          Int?
+  slug            String
+  json_project    json_project[]
+  json_user       json_user?        @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  json_team_users json_team_users[]
+}
+
+model json_team_users {
+  id          Int        @id @default(autoincrement())
+  userId      Int?
+  teamId      Int
+  access_type String?
+  json_team   json_team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  json_user   json_user? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model json_user {
+  id                                                                                      Int                            @id @default(autoincrement())
+  supabase_uid                                                                            String                         @unique @db.Uuid
+  email                                                                                   String                         @unique
+  stripe_customer_id                                                                      String?
+  avatar_url                                                                              String?
+  role                                                                                    String                         @default("user")
+  level                                                                                   String                         @default("level_1")
+  current_plan_stripe                                                                     String?                        @unique(map: "stripe_user_current_plan_key")
+  plan_valid_till                                                                         String?
+  appearance                                                                              String                         @default("light")
+  cookies_banner                                                                          Int                            @default(1) @db.SmallInt
+  faq_page                                                                                Int                            @default(1) @db.SmallInt
+  pricing_page                                                                            Int                            @default(1) @db.SmallInt
+  team_functionality                                                                      Int                            @default(1) @db.SmallInt
+  magic_link                                                                              Int                            @default(1) @db.SmallInt
+  change_user_email                                                                       Int                            @default(1) @db.SmallInt
+  blog                                                                                    Int                            @default(1) @db.SmallInt
+  dark_mode                                                                               Int                            @default(1) @db.SmallInt
+  documentation                                                                           Int                            @default(1) @db.SmallInt
+  roadmap                                                                                 Int                            @default(1) @db.SmallInt
+  first_name                                                                              String?
+  last_name                                                                               String?
+  lemon_customer_id                                                                       String?
+  current_plan_lemon                                                                      String?
+  json_ai_token_history                                                                   json_ai_token_history[]
+  json_lemonsqueezy_membership_json_lemonsqueezy_membership_user_idTojson_user            json_lemonsqueezy_membership[] @relation("json_lemonsqueezy_membership_user_idTojson_user")
+  json_project                                                                            json_project[]
+  json_stripe_membership_json_stripe_membership_user_idTojson_user                        json_stripe_membership[]       @relation("json_stripe_membership_user_idTojson_user")
+  json_team                                                                               json_team[]
+  json_team_users                                                                         json_team_users[]
+  json_stripe_membership_json_user_current_plan_stripeTojson_stripe_membership            json_stripe_membership?        @relation("json_user_current_plan_stripeTojson_stripe_membership", fields: [current_plan_stripe], references: [stripe_subscription_id], map: "json_user_current_plan_fkey")
+  json_lemonsqueezy_membership_json_user_current_plan_lemonTojson_lemonsqueezy_membership json_lemonsqueezy_membership?  @relation("json_user_current_plan_lemonTojson_lemonsqueezy_membership", fields: [current_plan_lemon], references: [subscription_id], map: "public_json_user_current_plan_lemon_fkey")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model magic_domain {
+  id             BigInt           @id @default(autoincrement())
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  active         Boolean?
+  title          String?
+  url            String?
+  magic_projects magic_projects[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model magic_jsons {
+  id             BigInt           @id @default(autoincrement())
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  json           Json?            @db.Json
+  updatedAT      DateTime?        @default(now()) @db.Timestamptz(6)
+  magic_projects magic_projects[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model magic_projectKeys {
+  id             BigInt           @id @default(autoincrement())
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  key_name       String?
+  active         Boolean?         @default(false)
+  api_key        String?
+  magic_projects magic_projects[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model magic_projects {
+  id                BigInt             @id @default(autoincrement())
+  created_at        DateTime           @default(now()) @db.Timestamptz(6)
+  projectName       String
+  domains           BigInt?
+  projectKeys       BigInt?
+  active            Boolean            @default(false)
+  description       String?
+  project_type      String?
+  project_json      BigInt?
+  connected         Boolean?           @default(false)
+  magic_domain      magic_domain?      @relation(fields: [domains], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  magic_projectKeys magic_projectKeys? @relation(fields: [projectKeys], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  magic_jsons       magic_jsons?       @relation(fields: [project_json], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model sitemap_ai_token_history {
+  id            Int            @id @default(autoincrement())
+  created_at    DateTime       @default(now()) @db.Timestamptz(6)
+  user_id       Int?
+  token         Int?
+  month         String?
+  sitemap_users sitemap_users? @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "public_sitemap_ai_token_history_user_id_fkey")
+}
+
+model json_ai_token_history {
+  id         Int        @id @default(autoincrement())
+  created_at DateTime   @default(now()) @db.Timestamptz(6)
+  user_id    Int?
+  token      Int?
+  month      String?
+  json_user  json_user? @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "public_json_ai_token_history_user_id_fkey")
+}
+
+enum Subscription_Type {
+  Lemonsqueezy
+  Stripe
+
+  @@map("Subscription Type")
+}
+
+enum Status {
+  Active
+  Paused
+  Cancelled
+  Expired
+}
